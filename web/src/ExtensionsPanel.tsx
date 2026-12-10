@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search, Download, Trash2, ToggleLeft, ToggleRight } from 'lucide-react'
 import { codeApi } from './api'
+import { useCodeDemo } from './demo'
 import type { ExtensionMarketEntry } from './api'
 
 export function ExtensionsPanel() {
   const { t } = useTranslation('code')
+  const demo = useCodeDemo()
   const [query,       setQuery]       = useState('')
   const [searchMode,  setSearchMode]  = useState(false)
   const queryClient = useQueryClient()
@@ -52,7 +54,8 @@ export function ExtensionsPanel() {
           <Search size={14} className="text-[#858585] shrink-0" />
           <input
             className="flex-1 bg-transparent text-sm text-[#cccccc] outline-none placeholder:text-[#858585]"
-            placeholder={t('code_search_extensions')}
+            placeholder={demo ? 'Marketplace disabled in the demo' : t('code_search_extensions')}
+            disabled={demo}
             value={query}
             onChange={e => { setQuery(e.target.value); setSearchMode(true) }}
             onKeyDown={e => e.key === 'Escape' && setSearchMode(false)}

@@ -23,6 +23,10 @@ pub async fn list(
     // `(col IS NULL)` first is the portable idiom and keeps the same result:
     // rows with a `last_opened_at` come first, most-recent first, then the rest
     // by `updated_at`.
+    // Demo: a fictional sample project on first access.
+    if state.settings.demo_mode {
+        crate::services::demo::ensure_sample_project(&state, user.user_id).await;
+    }
     let projects = state
         .db
         .fetch_all_as::<Project>(
@@ -42,6 +46,11 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<Project>), AppError> {
     if dto.name.is_empty() || dto.name.contains('/') || dto.name.contains("..") {
         return Err(AppError::Validation("Nom de projet invalide".into()));
+    }
+
+    // Demo: never clone from a remote host.
+    if state.settings.demo_mode && dto.git_clone.is_some() {
+        return Err(AppError::DemoDisabled);
     }
 
     let instance = state.instance();
@@ -81,6 +90,10 @@ pub async fn create(
             instance.allow_git_clone,
             &instance.git_clone_allowed_hosts,
         )?;
+        // The names it resolves to must all be public too (a public-looking
+        // name pointing at an internal address is refused). libgit2 resolves
+        // the host again by itself, so this narrows the window but cannot pin it.
+        ensure_remote_resolves_public(remote).await?;
     }
 
     // Résolution du chemin et du files_folder_id selon le type de stockage choisi
@@ -328,33 +341,11 @@ fn validate_git_remote(
         return Err(AppError::Validation("Hôte de dépôt Git non autorisé".into()));
     }
 
-    // Si l'hôte est une IP littérale, refuser les plages non routables/internes.
-    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        let blocked = match ip {
-            std::net::IpAddr::V4(v4) => {
-                v4.is_loopback()
-                    || v4.is_private()
-                    || v4.is_link_local()
-                    || v4.is_broadcast()
-                    || v4.is_unspecified()
-                    || v4.octets()[0] == 0
-                    // CGNAT 100.64.0.0/10
-                    || (v4.octets()[0] == 100 && (v4.octets()[1] & 0xC0) == 0x40)
-            }
-            std::net::IpAddr::V6(v6) => {
-                v6.is_loopback()
-                    || v6.is_unspecified()
-                    // unique-local fc00::/7
-                    || (v6.segments()[0] & 0xFE00) == 0xFC00
-                    // link-local fe80::/10
-                    || (v6.segments()[0] & 0xFFC0) == 0xFE80
-                    // IPv4-mapped : appliquer les règles IPv4
-                    || v6.to_ipv4().map(|m| {
-                        m.is_loopback() || m.is_private() || m.is_link_local() || m.is_unspecified()
-                    }).unwrap_or(false)
-            }
-        };
-        if blocked {
+    // Literal IP: refuse every non-public range (shared policy, see `net_guard`).
+    // Bracketed IPv6 literals come back from `host_str` with their brackets.
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = bare.parse::<std::net::IpAddr>() {
+        if crate::services::net_guard::is_blocked_ip(ip) {
             return Err(AppError::Validation(
                 "Clonage vers une adresse interne/privée interdit".into(),
             ));
@@ -371,6 +362,24 @@ fn validate_git_remote(
     Ok(())
 }
 
+
+/// Refuses a remote whose host name resolves to an internal address (DNS
+/// rebinding, wildcard records such as `127.0.0.1.nip.io`).
+async fn ensure_remote_resolves_public(remote: &str) -> Result<(), AppError> {
+    let url = reqwest::Url::parse(remote)
+        .map_err(|_| AppError::Validation("URL de dépôt Git invalide".into()))?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| AppError::Validation("Hôte du dépôt Git manquant".into()))?;
+    let port = url.port_or_known_default().unwrap_or(443);
+    crate::services::net_guard::resolve_public(host, port)
+        .await
+        .map(|_| ())
+        .map_err(|e| {
+            tracing::warn!(error = %e, "Git clone target refused");
+            AppError::Validation("Hôte de dépôt Git non autorisé".into())
+        })
+}
 
 /// Résout le base_url IPC du module drive.
 /// Priorité : config explicite → découverte depuis le registre du core.

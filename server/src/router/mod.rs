@@ -1,4 +1,5 @@
 use axum::{
+    Json,
     middleware,
     routing::{delete, get, patch, post},
     Router,
@@ -59,12 +60,19 @@ pub fn build(state: AppState) -> Router {
 
     let system = Router::new()
         .route("/health", get(health::health))
-        .with_state(state);
+        // Module info for the web UI (demo flag).
+        .route("/info", get(|axum::extract::State(s): axum::extract::State<AppState>| async move {
+            Json(serde_json::json!({ "module": "code", "demo": s.settings.demo_mode }))
+        }))
+        .with_state(state.clone());
 
     // Pas de CorsLayer ici : le module n'est joignable que via le proxy du core
     // (server-to-server), qui porte déjà la politique CORS face au navigateur.
     Router::new()
         .merge(system)
         .nest("/", authed)
+        // Demo mode: refuse every route that reaches a third party. A no-op
+        // unless `demo_mode` is set.
+        .layer(middleware::from_fn_with_state(state, crate::services::demo::demo_guard))
         .layer(TraceLayer::new_for_http())
 }

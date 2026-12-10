@@ -28,6 +28,10 @@ pub enum AppError {
     #[error("Chemin invalide")]
     InvalidPath,
 
+    /// The operation reaches a third party and is switched off in the demo.
+    #[error("Disabled in the demo")]
+    DemoDisabled,
+
     #[error("Git: {0}")]
     Git(String),
 
@@ -48,6 +52,7 @@ impl IntoResponse for AppError {
             AppError::Conflict(m)    => (StatusCode::CONFLICT,               "conflict",       m.clone()),
             AppError::FileTooLarge   => (StatusCode::PAYLOAD_TOO_LARGE,      "file_too_large", self.to_string()),
             AppError::InvalidPath    => (StatusCode::BAD_REQUEST,            "invalid_path",   self.to_string()),
+            AppError::DemoDisabled   => (StatusCode::FORBIDDEN,              "DEMO_DISABLED", self.to_string()),
             AppError::Git(m)         => (StatusCode::UNPROCESSABLE_ENTITY,   "git_error",      m.clone()),
             AppError::Database(e)    => {
                 tracing::error!(error = %e, "Database error");
@@ -58,7 +63,11 @@ impl IntoResponse for AppError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "Erreur interne".into())
             }
         };
-        (status, Json(json!({ "error": code, "message": message }))).into_response()
+        let mut body = json!({ "error": code, "message": message });
+        if code == "DEMO_DISABLED" {
+            body["demo"] = json!(true);
+        }
+        (status, Json(body)).into_response()
     }
 }
 

@@ -9,6 +9,14 @@ number at release time, and CI publishes that section as the GitHub Release note
 
 ## [Unreleased]
 
+### Added
+
+- Demo mode (`KUBUNO_DEMO_MODE=1`, handed down by the core on a public demo): no repository can be cloned from a remote host and the extension marketplace (search and install) is closed (403 `DEMO_DISABLED`); local git operations keep working. Each user gets a small fictional sample project on first access.
+
+### Security
+
+- The git clone target is now resolved and refused when any resolved address is internal, loopback, link-local or a VPN range; the literal-address check covers the same extended set of ranges.
+
 ## [0.1.9] - 2026-12-10
 
 ### Changed

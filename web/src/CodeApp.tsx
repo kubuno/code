@@ -13,6 +13,7 @@ import CodeWorkbench from './CodeWorkbench'
 import { filesService } from './filesService'
 import { api } from '@kubuno/sdk'
 import { projectFromSearch } from './codeRoute'
+import { useCodeDemo } from './demo'
 
 export default function CodeApp() {
   const { activeProject, setActiveProject, openTab, setActiveTab } = useCodeStore()
@@ -108,6 +109,7 @@ function ProjectList({ onOpen }: { onOpen: (p: Project) => void }) {
   const { t } = useTranslation('code')
   const queryClient = useQueryClient()
   const [showNew,         setShowNew]         = useState(false)
+  const demo = useCodeDemo()
   const [newForm,         setNewForm]         = useState<CreateProjectDto>({ name: '', description: '' })
   const [selectedFolder,  setSelectedFolder]  = useState<{ id: string | null; name: string } | null>(null)
   const { confirm, confirmState, handleConfirm, handleCancel } = useConfirm()
@@ -183,7 +185,8 @@ function ProjectList({ onOpen }: { onOpen: (p: Project) => void }) {
               <label className="block text-sm text-[#bbbbbe] mb-1">{t('code_field_git_url')}</label>
               <input
                 className="w-full bg-[#3c3c3c] text-sm text-[#cccccc] rounded px-3 py-2 outline-none border border-transparent focus:border-[#007acc] placeholder:text-[#858585]"
-                placeholder="https://github.com/..."
+                placeholder={demo ? 'Disabled in the demo' : 'https://github.com/...'}
+                disabled={demo}
                 value={newForm.git_clone ?? ''}
                 onChange={e => setNewForm(f => ({ ...f, git_clone: e.target.value || undefined }))}
               />
