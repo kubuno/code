@@ -9,6 +9,8 @@ number at release time, and CI publishes that section as the GitHub Release note
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-10
+
 ### Added
 
 - Demo mode (`KUBUNO_DEMO_MODE=1`, handed down by the core on a public demo): no repository can be cloned from a remote host and the extension marketplace (search and install) is closed (403 `DEMO_DISABLED`); local git operations keep working. Each user gets a small fictional sample project on first access.
@@ -164,7 +166,8 @@ number at release time, and CI publishes that section as the GitHub Release note
 - Default application background token aligned with the core (`--body-bg` `#f8fafd`). Only
   visible when the module runs standalone: inside the shell the active theme sets it.
 
-[Unreleased]: https://github.com/kubuno/code/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/kubuno/code/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/kubuno/code/releases/tag/v0.1.10
 [0.1.9]: https://github.com/kubuno/code/releases/tag/v0.1.9
 [0.1.8]: https://github.com/kubuno/code/releases/tag/v0.1.8
 [0.1.7]: https://github.com/kubuno/code/releases/tag/v0.1.7
